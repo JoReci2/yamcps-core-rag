@@ -69,8 +69,11 @@ class DocsConnector:
         self.rag = RagContext(self.id, RagConfig())
 
     def rag_sources(self) -> Iterable[RagSource]:
-        return [RagSource("handbook", corpus="handbook", context=self.rag,
-                          description="Manuel de l’équipe")]
+        return [
+            RagSource(
+                "handbook", corpus="handbook", context=self.rag, description="Manuel de l’équipe"
+            )
+        ]
 
     def register(self, server):
         @server.tool()
