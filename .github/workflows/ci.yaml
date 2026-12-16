@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            plugins/*/pyproject.toml
+      - name: Install yamcps, this package, the demo source and validation tools
+        # yamcps 0.6.0 is not released yet: install yamcps from main and skip the
+        # resolver for this package. Replace with `pip install -e '.[dev]'` after the
+        # release.
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "yamcps @ git+https://github.com/JoReci2/yamcps@main"
+          python -m pip install --no-deps -e . -e plugins/yamcps-demo-rag
+          python -m pip install pydantic pytest pytest-asyncio ruff mypy coverage bandit radon build
+      - name: Ruff format
+        run: ruff format --check .
+      - name: Ruff lint
+        run: ruff check .
+      - name: mypy (strict)
+        run: mypy src plugins/*/src
+      - name: Radon (complexity)
+        run: radon cc src plugins/*/src -s -a
+      - name: Bandit (security)
+        run: bandit -r src plugins/*/src
+      - name: Tests with coverage (pytest)
+        run: |
+          coverage run --source=yamcps_core_rag,yamcps_demo_rag -m pytest -q
+          coverage report --show-missing --fail-under=90
+      - name: Tests (unittest)
+        run: python -m unittest discover -s tests -p 'test_*.py'
+
+  build:
+    name: Build distributions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build
+        run: |
+          python -m pip install build twine
+          python -m build --outdir dist/core-rag .
+          python -m build plugins/yamcps-demo-rag --outdir dist/demo-rag
+          python -m twine check --strict dist/*/*

@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "yamcps-core-rag"
+version = "0.1.0"
+description = "Retrieval (RAG) for yamcps: routes MCP searches to the sources of other plugins"
+readme = "README.md"
+requires-python = ">=3.12"
+keywords = ["yamcps", "yamcps-api-1", "rag", "mcp"]
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["yamcps>=0.6,<0.7", "pydantic>=2,<3"]
+
+[project.optional-dependencies]
+embeddings = ["sentence-transformers>=3,<6", "huggingface-hub>=0.34,<2"]
+dev = ["pytest>=8", "pytest-asyncio>=1", "ruff", "mypy", "build", "coverage", "bandit", "radon"]
+
+[project.entry-points."yamcps.connectors"]
+rag = "yamcps_core_rag:RagConnector"
+
+[project.entry-points."yamcps.cli"]
+rag = "yamcps_core_rag.cli:register"
+
+[project.urls]
+Source = "https://github.com/JoReci2/yamcps-core-rag"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/yamcps_core_rag"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/plugins", "/README.md", "/AGENTS.md", "/LICENSE", "/pyproject.toml"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
